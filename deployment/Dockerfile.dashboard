@@ -1,0 +1,26 @@
+# React Dashboard
+FROM node:18-alpine
+
+# Set working directory
+WORKDIR /app
+
+# Copy package files
+COPY dashboard/package*.json ./
+
+# Install dependencies
+RUN npm install
+
+# Copy dashboard code
+COPY dashboard/ ./
+
+# Build dashboard
+RUN npm run build
+
+# Install serve for production
+RUN npm install -g serve
+
+# Expose port
+EXPOSE 3000
+
+# Serve built dashboard
+CMD ["serve", "-s", "dist", "-l", "3000"]

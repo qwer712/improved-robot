@@ -1,0 +1,21 @@
+# Monitoring Microservice
+FROM python:3.11-slim
+
+# Install dependencies
+RUN pip install --no-cache-dir \
+    websockets \
+    fastapi \
+    uvicorn \
+    aiohttp
+
+# Set working directory
+WORKDIR /app
+
+# Copy monitoring code
+COPY monitoring/ /app/monitoring/
+
+# Expose WebSocket port
+EXPOSE 8765
+
+# Run monitoring service
+CMD ["python", "-m", "monitoring.service"]

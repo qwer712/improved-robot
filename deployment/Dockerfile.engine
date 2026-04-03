@@ -1,0 +1,52 @@
+# Python 3.13t Free-Threaded Trading Engine
+FROM ubuntu:22.04
+
+# Install system dependencies
+RUN apt-get update && apt-get install -y \
+    build-essential \
+    wget \
+    libssl-dev \
+    zlib1g-dev \
+    libncurses5-dev \
+    libgdbm-dev \
+    libnss3-dev \
+    libreadline-dev \
+    libffi-dev \
+    libsqlite3-dev \
+    libbz2-dev \
+    linux-tools-generic \
+    && rm -rf /var/lib/apt/lists/*
+
+# Download and install Python 3.13t (free-threaded)
+WORKDIR /tmp
+RUN wget https://www.python.org/ftp/python/3.13.0/Python-3.13.0.tar.xz \
+    && tar -xf Python-3.13.0.tar.xz \
+    && cd Python-3.13.0 \
+    && ./configure --enable-experimental-jit --disable-gil \
+    && make -j$(nproc) \
+    && make install \
+    && cd .. \
+    && rm -rf Python-3.13.0*
+
+# Install Python dependencies
+RUN python3.13 -m pip install --upgrade pip
+RUN python3.13 -m pip install \
+    psutil \
+    numpy \
+    websockets \
+    fastapi \
+    uvicorn \
+    aiohttp
+
+# Set working directory
+WORKDIR /app
+
+# Copy engine code
+COPY engine/ /app/engine/
+COPY logs/ /app/logs/
+
+# Set Python path
+ENV PYTHONPATH=/app
+
+# Run trading engine
+CMD ["python3.13", "-m", "engine.main"]

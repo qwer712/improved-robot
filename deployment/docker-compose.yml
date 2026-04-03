@@ -1,0 +1,69 @@
+version: '3.8'
+
+services:
+  # Trading Engine (Python 3.13t with CPU pinning)
+  trading-engine:
+    build:
+      context: ..
+      dockerfile: deployment/Dockerfile.engine
+    container_name: aegisvault-engine
+    privileged: true  # Required for CPU pinning
+    cap_add:
+      - SYS_NICE  # Required for process priority
+      - SYS_ADMIN  # Required for sched_setaffinity
+    volumes:
+      - /dev/shm:/dev/shm  # Shared memory access
+      - ../logs:/app/logs
+      - ../engine:/app/engine
+    environment:
+      - PYTHONUNBUFFERED=1
+      - DHAN_API_KEY=${DHAN_API_KEY}
+      - DHAN_ACCESS_TOKEN=${DHAN_ACCESS_TOKEN}
+      - DHAN_CLIENT_ID=${DHAN_CLIENT_ID}
+    networks:
+      - trading-network
+    restart: unless-stopped
+    cpuset: "0-4"  # Assign cores 0-4
+
+  # Monitoring Microservice
+  monitoring-service:
+    build:
+      context: ..
+      dockerfile: deployment/Dockerfile.monitoring
+    container_name: aegisvault-monitoring
+    depends_on:
+      - trading-engine
+    volumes:
+      - /dev/shm:/dev/shm  # Shared memory access
+      - ../monitoring:/app/monitoring
+    ports:
+      - "8765:8765"  # WebSocket port
+    environment:
+      - PYTHONUNBUFFERED=1
+    networks:
+      - trading-network
+    restart: unless-stopped
+
+  # React Dashboard
+  dashboard:
+    build:
+      context: ..
+      dockerfile: deployment/Dockerfile.dashboard
+    container_name: aegisvault-dashboard
+    depends_on:
+      - monitoring-service
+    ports:
+      - "3000:3000"  # Dashboard UI
+    environment:
+      - VITE_WS_URL=ws://monitoring-service:8765
+    networks:
+      - trading-network
+    restart: unless-stopped
+
+networks:
+  trading-network:
+    driver: bridge
+
+volumes:
+  shared-memory:
+    driver: local
